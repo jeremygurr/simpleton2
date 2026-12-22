@@ -6910,6 +6910,10 @@ create_request_promote_command() {
   name=request-promote description="Prepares the given request to be executed" new_command 
 }
 
+create_debug_command() {
+  name=debug description="Steps through a single function call" new_command 
+}
+
 add_global_parameters() {
   local cell_command=global
   name=log default= description="Log shortcuts
@@ -7029,6 +7033,7 @@ setup_commands() {
     create_plant_command || fail
     create_request_new_command || fail
     create_request_promote_command || fail
+    create_debug_command || fail
     add_global_parameters || fail
   end_function
   handle_return
@@ -7520,6 +7525,20 @@ cell_lib_init() {
   declare -Ag command_alias_command=()
 
   trace_dims=${trace_dims:-${trace_dim:-}}
+}
+
+debug_command() {
+  begin_function
+    local function=${function:-${fun:-}}
+    if [[ ! "$function" ]]; then
+      log_fatal "You must specify the 'function' parameter, pointing to the function to be debugged"
+      fail1
+    fi
+
+    debug
+    $function
+  end_function
+  handle_return
 }
 
 get_cell_type() {
@@ -12265,6 +12284,263 @@ end_function
 handle_return
 }
 
+build_docker_util_deb_image() {
+begin_function
+
+  local path=/tmp/docker_util_image \
+    c2_path=${c2_path:-.} \
+    clean=${clean:-f} \
+    force=${force:-f} \
+
+  if $DOCKER image inspect util &>/dev/null && [[ $clean == f ]] && [[ $force == f ]]; then
+    return 0
+  fi
+
+  log_verbose "Building util image."
+
+  if [[ ! -f $c2_path/c2 ]]; then
+    log_fatal "Could not find c2. Either run this from the folder containing it, or give me the path with c2_path=..."
+    fail1
+  else
+    echo "c2_path: $c2_path"
+  fi
+
+  if [[ -d $path ]]; then
+    rm -rf $path || fail
+  fi
+
+  mkdir $path || fail
+  # write profile file
+  echo 'source ~/bin/c2
+export PATH=/home/bin:/home/.local/bin:$PATH
+shell_profile_init
+' | trim_stream >$path/profile || fail
+
+  cp $c2_path/c2 $path/ || fail
+
+  echo '
+set input-meta on
+set output-meta on
+
+# so that tab auto complete does not match .dna
+set match-hidden-files off
+
+# some defaults / modifications for the emacs mode
+$if mode=emacs
+
+# allow the use of the Home/End keys
+"\e[1~": beginning-of-line
+"\e[4~": end-of-line
+
+# allow the use of the Delete/Insert keys
+"\e[3~": delete-char
+"\e[2~": quoted-insert
+
+# mappings for Ctrl-left-arrow and Ctrl-right-arrow for word moving
+"\e[1;5C": forward-word
+"\e[1;5D": backward-word
+"\e[5C": forward-word
+"\e[5D": backward-word
+"\e\e[C": forward-word
+"\e\e[D": backward-word
+
+$endif
+
+# alternate mappings for "page up" and "page down" to search the history
+"\e[5~": history-search-backward
+"\e[6~": history-search-forward
+  ' | trim_stream >$path/inputrc || fail
+
+
+  echo '
+
+  ARG DEBIAN_IMAGE=debian:latest
+  FROM $DEBIAN_IMAGE
+
+  USER root
+
+  ENV LANG=en_US.UTF-8
+  ENV LANGUAGE=en_US.en
+  ENV LC_ALL=en_US.UTF-8
+
+  RUN rm -f /etc/apt/apt.conf.d/docker-clean && \
+    echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      apt-get update
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      apt-get install -y --no-install-recommends \
+      bash \
+      bash-completion \
+      bash-completion-doc \
+      bash-doc \
+      bc \
+      bc-doc \
+      bind-tools \
+      binutils \
+      busybox \
+      busybox-doc \
+      $end_of_packages
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      apt-get install -y --no-install-recommends \
+      ca-certificates-doc \
+      coreutils \
+      coreutils-doc \ 
+      curl \
+      curl-doc \
+      dnsmasq \
+      dnsmasq-doc \
+      docker \
+      docs \
+      expat-doc \
+      fd \
+      file \
+      file-doc \
+      findutils \
+      findutils-doc \
+      fstrm-doc \
+      g++ \
+      $end_of_packages
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      apt-get install -y --no-install-recommends \
+      git \
+      git-doc \
+      git-perl \
+      grep \
+      grep-doc \
+      ifupdown-ng \
+      ifupdown-ng-doc \
+      iproute2 \
+      jq \
+      jq-doc \
+      json-c-doc \
+      less \
+      less-doc \
+      libcap-ng-doc \
+      libedit-doc \
+      libretls-doc \
+      libxml2-doc \
+      linux-pam-doc \
+      linux-headers \
+      make \
+      $end_of_packages
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      apt-get install -y --no-install-recommends \
+      man-pages \
+      mandoc \
+      mandoc-doc \
+      musl-locales \
+      net-tools \
+      net-tools-doc \
+      nodejs \
+      npm \
+      openjdk21 \
+      openrc \
+      openrc-bash-completion \
+      openrc-doc \
+      openssh \
+      $end_of_packages
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      apt-get install -y --no-install-recommends \
+      openssh-doc \
+      openssl \
+      pciutils \
+      pcre-doc \
+      pcre2-doc \
+      pkgconf-doc \
+      podman \
+      procps \
+      python3 \
+      readline-doc \
+      ripgrep \
+      rsync \
+      $end_of_packages
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      apt-get install -y --no-install-recommends \
+      skalibs-doc \
+      source-highlight \
+      source-highlight-doc \
+      strace \
+      strace-doc \
+      sudo \
+      sudo-doc \
+      tar \
+      tar-doc \
+      texinfo \
+      texinfo-doc \
+      tzdata \
+      usbutils \
+      $end_of_packages
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      apt-get install -y --no-install-recommends \
+      util-linux \
+      util-linux-doc \
+      utmps-doc \
+      utmps-openrc \
+      vim \
+      vimdiff \
+      vim-doc \
+      yq \
+      zlib-doc \
+      $end_of_packages
+
+  ENV HOME=/home
+  ENV PAGER=less
+  ENV REPO_CACHE=/home/.m2/repository
+
+  RUN npm install -g npm@12
+
+  RUN adduser -h $HOME -s /bin/bash -D util -u 9999
+  RUN mkdir -p $HOME/bin
+  COPY inputrc /etc/
+  COPY profile $HOME/.bashrc
+  RUN ln -s $HOME/.bashrc $HOME/.profile
+  COPY c2 $HOME/bin/c2
+  RUN chmod 755 $HOME/bin/c2
+  RUN mkdir -p $REPO_CACHE
+
+  ARG TIME_ZONE=UTC
+  RUN setup-timezone -z $TIME_ZONE
+  ENV TIME_ZONE=$TIME_ZONE
+
+  RUN mkdir -p $HOME/scripts $HOME/.ssh /work
+  RUN chmod 700 $HOME/.ssh
+  RUN chown -R util /work /home
+  RUN rm /etc/motd
+
+  USER util
+  WORKDIR /work
+  CMD [ "/bin/bash" ]
+
+  ' | trim_stream >$path/Dockerfile || fail
+
+  image=util-deb \
+    base_folder=$path \
+    dockerfile=$path/Dockerfile \
+    build_args="TIME_ZONE NO_PROXY HTTPS_PROXY HTTP_PROXY" \
+    docker_image_create_if_missing || fail
+
+  #rm -rf $path
+
+end_function
+handle_return
+}
+
 ### file: ./13-test-runner.bash
 
 test_mode=${test_mode:-serial}
@@ -12432,7 +12708,16 @@ handle_return
 }
 
 ### file: ./90-main-command.bash
-if [[ ${auto_setup_lifted:-t} == t || $0 == */c2 ]]; then
+run_as_command=${run_as_command:-}
+if [[ ! "$run_as_command" ]]; then
+  if [[ $0 == */c2 ]]; then
+    run_as_command=t
+  else
+    run_as_command=f
+  fi
+fi
+
+if [[ ${auto_setup_lifted:-t} == t || $run_as_command == t ]]; then
   command_detail=${command_detail:-0}
   parameters_to_env "$@" || exit 1
   set -- "${real_params[@]}"
@@ -12440,7 +12725,7 @@ if [[ ${auto_setup_lifted:-t} == t || $0 == */c2 ]]; then
   debugger_init || exit 1
 fi
 
-if [[ $0 == */c2 ]]; then
+if [[ $run_as_command == t ]]; then
   cell_version=2
   command_lib_init "$@" || exit 1
   cell_lib_init || exit 1
