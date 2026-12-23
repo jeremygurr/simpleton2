@@ -12409,7 +12409,11 @@ $endif
       coreutils \
       curl \
       dnsmasq \
-      docker.io \
+      docker-ce \
+      docker-ce-cli \
+      containerd.io \
+      docker-buildx-plugin \
+      docker-compose-plugin \
       fd-find \
       file \
       findutils \
