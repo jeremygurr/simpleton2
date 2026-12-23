@@ -12411,7 +12411,6 @@ $endif
       dnsmasq \
       docker.io \
       docker-compose \
-      containerd.io \
       docker-buildx-plugin \
       docker-compose-plugin \
       fd-find \
