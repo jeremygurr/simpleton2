@@ -12103,6 +12103,8 @@ begin_function
   # write profile file
   echo 'source ~/bin/c2
 export PATH=/home/bin:/home/.local/bin:$PATH
+alias docker=podman
+alias docker-compose=podman-compose
 shell_profile_init
 ' | trim_stream >$path/profile || fail
 
@@ -12246,6 +12248,7 @@ $endif
       pcre2-doc \
       pkgconf-doc \
       podman \
+      podman-compose \
       procps \
       python3 \
       readline-doc \
@@ -12354,6 +12357,8 @@ begin_function
   # write profile file
   echo 'source ~/bin/c2
 export PATH=/home/bin:/home/.local/bin:$PATH
+alias docker=podman
+alias docker-compose=podman-compose
 shell_profile_init
 ' | trim_stream >$path/profile || fail
 
@@ -12430,8 +12435,6 @@ $endif
       coreutils \
       curl \
       dnsmasq \
-      docker.io \
-      docker-compose \
       fd-find \
       file \
       findutils \
@@ -12476,6 +12479,7 @@ $endif
       openssl \
       pciutils \
       podman \
+      podman-compose \
       procps \
       python3 \
       readline-doc \
