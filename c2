@@ -11524,7 +11524,7 @@ docker_run_if_missing() {
     if [[ "$security_opts" ]]; then
       local opt
       for opt in $security_opts; do
-        flags+="--security_opt $opt "
+        flags+="--security-opt $opt "
       done
     fi
 
