@@ -188,6 +188,8 @@ lifted_bash_init_light() {
     slow_down=0.1
   fi
 
+  identify_os
+
   log_level_filter=${log_level_filter:-info}
   resolve_log_var
 }
@@ -299,6 +301,23 @@ debugger_init() {
     mkdir -p $tmp_folder/debug_highlight || exit 1
   fi
 
+}
+
+column() {
+  local p new_flags=
+  for p in "$@"; do
+    case "$p" in
+      -W*|-l*)
+        if [[ "$OS" == Linux* ]]; then
+          new_flags+="$p "
+        fi
+      ;;
+      *)
+        new_flags+="$p "
+      ;;
+    esac
+  done
+  /usr/bin/column $new_flags
 }
 
 resolve_log_var() {
@@ -7535,7 +7554,7 @@ debug_command() {
       fail1
     fi
 
-    debug
+    debug_start i
     $function
   end_function
   handle_return
@@ -12040,12 +12059,13 @@ begin_function
     c2_path=${c2_path:-.} \
     clean=${clean:-f} \
     force=${force:-f} \
+    image=util \
 
-  if $DOCKER image inspect util &>/dev/null && [[ $clean == f ]] && [[ $force == f ]]; then
+  if $DOCKER image inspect $image &>/dev/null && [[ $clean == f ]] && [[ $force == f ]]; then
     return 0
   fi
 
-  log_verbose "Building util image."
+  log_verbose "Building $image image."
 
   if [[ ! -f $c2_path/c2 ]]; then
     log_fatal "Could not find c2. Either run this from the folder containing it, or give me the path with c2_path=..."
@@ -12272,8 +12292,7 @@ $endif
 
   ' | trim_stream >$path/Dockerfile || fail
 
-  image=util \
-    base_folder=$path \
+  base_folder=$path \
     dockerfile=$path/Dockerfile \
     build_args="TIME_ZONE ALPINE_IMAGE ALPINE_REPO NO_PROXY HTTPS_PROXY HTTP_PROXY" \
     docker_image_create_if_missing || fail
@@ -12291,12 +12310,13 @@ begin_function
     c2_path=${c2_path:-.} \
     clean=${clean:-f} \
     force=${force:-f} \
+    image=util-deb \
 
-  if $DOCKER image inspect util &>/dev/null && [[ $clean == f ]] && [[ $force == f ]]; then
+  if $DOCKER image inspect $image &>/dev/null && [[ $clean == f ]] && [[ $force == f ]]; then
     return 0
   fi
 
-  log_verbose "Building util image."
+  log_verbose "Building $image image."
 
   if [[ ! -f $c2_path/c2 ]]; then
     log_fatal "Could not find c2. Either run this from the folder containing it, or give me the path with c2_path=..."
@@ -12364,7 +12384,7 @@ $endif
   ENV LC_ALL=en_US.UTF-8
 
   RUN rm -f /etc/apt/apt.conf.d/docker-clean && \
-    echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
+    echo "Binary::apt::APT::Keep-Downloaded-Packages \"true\";" >/etc/apt/apt.conf.d/keep-cache
 
   RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -12375,35 +12395,24 @@ $endif
       apt-get install -y --no-install-recommends \
       bash \
       bash-completion \
-      bash-completion-doc \
       bash-doc \
       bc \
-      bc-doc \
-      bind-tools \
+      bind9-dnsutils \
       binutils \
       busybox \
-      busybox-doc \
       $end_of_packages
 
   RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       --mount=type=cache,target=/var/lib/apt,sharing=locked \
       apt-get install -y --no-install-recommends \
-      ca-certificates-doc \
+      ca-certificates \
       coreutils \
-      coreutils-doc \ 
       curl \
-      curl-doc \
       dnsmasq \
-      dnsmasq-doc \
-      docker \
-      docs \
-      expat-doc \
-      fd \
+      docker.io \
+      fd-find \
       file \
-      file-doc \
       findutils \
-      findutils-doc \
-      fstrm-doc \
       g++ \
       $end_of_packages
 
@@ -12412,53 +12421,38 @@ $endif
       apt-get install -y --no-install-recommends \
       git \
       git-doc \
-      git-perl \
       grep \
-      grep-doc \
       ifupdown-ng \
-      ifupdown-ng-doc \
       iproute2 \
       jq \
-      jq-doc \
-      json-c-doc \
       less \
-      less-doc \
-      libcap-ng-doc \
-      libedit-doc \
-      libretls-doc \
       libxml2-doc \
-      linux-pam-doc \
-      linux-headers \
+      locales \
+      linux-libc-dev \
       make \
       $end_of_packages
 
   RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       --mount=type=cache,target=/var/lib/apt,sharing=locked \
       apt-get install -y --no-install-recommends \
-      man-pages \
+      manpages \
       mandoc \
-      mandoc-doc \
-      musl-locales \
       net-tools \
-      net-tools-doc \
-      nodejs \
-      npm \
-      openjdk21 \
+      openjdk-21-jdk \
       openrc \
-      openrc-bash-completion \
-      openrc-doc \
-      openssh \
+      openssh-server \
       $end_of_packages
 
   RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       --mount=type=cache,target=/var/lib/apt,sharing=locked \
+      curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+      apt-get install -y --no-install-recommends nodejs
+
+  RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+      --mount=type=cache,target=/var/lib/apt,sharing=locked \
       apt-get install -y --no-install-recommends \
-      openssh-doc \
       openssl \
       pciutils \
-      pcre-doc \
-      pcre2-doc \
-      pkgconf-doc \
       podman \
       procps \
       python3 \
@@ -12472,15 +12466,10 @@ $endif
       apt-get install -y --no-install-recommends \
       skalibs-doc \
       source-highlight \
-      source-highlight-doc \
       strace \
-      strace-doc \
       sudo \
-      sudo-doc \
       tar \
-      tar-doc \
       texinfo \
-      texinfo-doc \
       tzdata \
       usbutils \
       $end_of_packages
@@ -12489,23 +12478,19 @@ $endif
       --mount=type=cache,target=/var/lib/apt,sharing=locked \
       apt-get install -y --no-install-recommends \
       util-linux \
-      util-linux-doc \
-      utmps-doc \
-      utmps-openrc \
       vim \
-      vimdiff \
       vim-doc \
       yq \
-      zlib-doc \
       $end_of_packages
 
+  RUN sed -i "s/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/" /etc/locale.gen && locale-gen
   ENV HOME=/home
   ENV PAGER=less
   ENV REPO_CACHE=/home/.m2/repository
 
   RUN npm install -g npm@12
 
-  RUN adduser -h $HOME -s /bin/bash -D util -u 9999
+  RUN adduser --home $HOME --shell /bin/bash --disabled-password --uid 9999 util
   RUN mkdir -p $HOME/bin
   COPY inputrc /etc/
   COPY profile $HOME/.bashrc
@@ -12513,24 +12498,20 @@ $endif
   COPY c2 $HOME/bin/c2
   RUN chmod 755 $HOME/bin/c2
   RUN mkdir -p $REPO_CACHE
-
   ARG TIME_ZONE=UTC
-  RUN setup-timezone -z $TIME_ZONE
+  RUN ln -snf /usr/share/zoneinfo/$TIME_ZONE /etc/localtime && echo $TIME_ZONE > /etc/timezone
   ENV TIME_ZONE=$TIME_ZONE
-
   RUN mkdir -p $HOME/scripts $HOME/.ssh /work
   RUN chmod 700 $HOME/.ssh
   RUN chown -R util /work /home
-  RUN rm /etc/motd
-
+  RUN rm -f /etc/motd
   USER util
   WORKDIR /work
   CMD [ "/bin/bash" ]
 
   ' | trim_stream >$path/Dockerfile || fail
 
-  image=util-deb \
-    base_folder=$path \
+  base_folder=$path \
     dockerfile=$path/Dockerfile \
     build_args="TIME_ZONE NO_PROXY HTTPS_PROXY HTTP_PROXY" \
     docker_image_create_if_missing || fail
