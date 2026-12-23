@@ -11476,11 +11476,14 @@ docker_image_create_if_missing() {
 # inputs: 
 #   background
 #   command
-#   env
+#   envs
 #   image 
 #   name 
 #   ports
 #   volumes
+#   device
+#   security_opts
+#   userns
 docker_run_if_missing() {
 
   local \
@@ -11493,6 +11496,9 @@ docker_run_if_missing() {
     volumes=${volumes:-} \
     network=${network:-} \
     clean=${clean:-f} \
+    device=${device:-} \
+    security_opts=${security_opts:-} \
+    userns=${userns:-} \
 
   begin_function
     local flags="--name $name "
@@ -11505,6 +11511,21 @@ docker_run_if_missing() {
 
     if [[ "$network" ]]; then
       flags+="--network $network "
+    fi
+
+    if [[ "$device" ]]; then
+      flags+="--device $device "
+    fi
+
+    if [[ "$userns" ]]; then
+      flags+="--userns $userns "
+    fi
+
+    if [[ "$security_opts" ]]; then
+      local opt
+      for opt in $security_opts; do
+        flags+="--security_opt $opt "
+      done
     fi
 
     if [[ "$ports" ]]; then
