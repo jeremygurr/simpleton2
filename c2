@@ -12200,6 +12200,7 @@ $endif
 
   RUN --mount=type=cache,target=/var/cache/apk \
     apk --allow-untrusted add \
+      gh \
       git \
       git-doc \
       git-perl \
@@ -12445,6 +12446,7 @@ $endif
   RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       --mount=type=cache,target=/var/lib/apt,sharing=locked \
       apt-get install -y --no-install-recommends \
+      gh \
       git \
       git-doc \
       grep \
