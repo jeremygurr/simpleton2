@@ -12500,6 +12500,7 @@ $endif
   RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       --mount=type=cache,target=/var/lib/apt,sharing=locked \
       apt-get install -y --no-install-recommends \
+      openssh-server \
       skalibs-doc \
       source-highlight \
       strace \
@@ -12542,6 +12543,11 @@ $endif
   RUN chmod 700 $HOME/.ssh
   RUN chown -R util /work /home
   RUN rm -f /etc/motd
+
+  RUN mkdir -p /run/ssh
+  RUN chown util /run/ssh
+  RUN chmod 0755 /run/ssh
+
   USER util
   WORKDIR /work
   CMD [ "/bin/bash" ]
