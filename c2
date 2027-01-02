@@ -11427,12 +11427,15 @@ docker_network_create_if_missing() {
 }
 
 # inputs: 
+#   clean
+#   force
+#   no_cache
 #   image 
 #   dockerfile
 #   base_folder
 #   build_args
 docker_image_create_if_missing() {
-  local clean=${clean:-f} force=${force:-f} build_args=${build_args:-}
+  local clean=${clean:-f} force=${force:-f} no_cache=${no_cache:-f} build_args=${build_args:-}
   begin_function
     local base_folder=${base_folder:-.} \
       dockerfile=${dockerfile:-Dockerfile} \
@@ -11463,7 +11466,7 @@ docker_image_create_if_missing() {
     fi
 
     if [[ $force == t ]] || ! $DOCKER image inspect $image &>/dev/null; then
-      if [[ $clean == t ]]; then
+      if [[ $no_cache == t ]]; then
         flags+="--no-cache "
       fi
       log_verbose "$DOCKER build $flags -f - -t $image $base_folder <$dockerfile"
