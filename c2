@@ -11483,6 +11483,7 @@ docker_image_create_if_missing() {
 #   name 
 #   ports
 #   security_opts
+#   update
 #   user
 #   userns
 #   volumes
@@ -11490,18 +11491,19 @@ docker_run_if_missing() {
 
   local \
     background=${background:-t} \
+    clean=${clean:-f} \
     command=${command:-} \
+    device=${device:-} \
     envs=${envs:-} \
     image=$image \
     name=$name \
-    ports=${ports:-} \
-    volumes=${volumes:-} \
     network=${network:-} \
-    clean=${clean:-f} \
-    device=${device:-} \
+    ports=${ports:-} \
     security_opts=${security_opts:-} \
-    userns=${userns:-} \
+    update=${update:-f} \
     user=${user:-} \
+    userns=${userns:-} \
+    volumes=${volumes:-} \
 
   begin_function
     local flags="--name $name "
@@ -11563,7 +11565,7 @@ docker_run_if_missing() {
     fi
 
     if ! $DOCKER container inspect -f '{{.State.Running}}' $name 2>/dev/null | grep -q true \
-      || [[ $clean == t ]]; then
+      || [[ $clean == t || $update == t ]]; then
       if $DOCKER container inspect $name &>/dev/null; then
         log_verbose "$DOCKER container stop $name"
         $DOCKER container stop $name
