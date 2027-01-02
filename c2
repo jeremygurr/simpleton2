@@ -11449,6 +11449,7 @@ docker_image_create_if_missing() {
       if $DOCKER container inspect -f '{{.State.Running}}' $image 2>/dev/null | grep -q true; then
         log_verbose "$DOCKER stop $image"
         $DOCKER stop $image || fail
+        $DOCKER rm $image || fail
       fi
       log_verbose "$DOCKER image rm $image"
       $DOCKER image rm $image &>/dev/null
